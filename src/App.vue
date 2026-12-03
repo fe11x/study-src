@@ -178,24 +178,44 @@
       </div>
 
       <!-- ================= 4. 设置 Tab ================= -->
-      <div v-if="currentTab === 'settings'" class="space-y-6">
+      <div v-if="currentTab === 'settings'" class="space-y-6 min-h-full">
         <div class="card bg-white shadow-sm p-5 border border-gray-100">
-          <h2 class="text-lg font-bold mb-4 flex items-center"><span class="mr-2">⚙️</span> GitHub 云端同步</h2>
-          <!-- 测试面板代码折叠保持不变 -->
-          <p class="text-sm text-gray-500 mb-4">填写你的 GitHub 细粒度 Token 实现数据免费云同步。</p>
+          <h2 class="text-lg font-bold mb-4 flex items-center"><span class="mr-2">⚙️</span> 云端同步配置</h2>
+          <p class="text-sm text-gray-500 mb-4">填写你的 GitHub 细粒度 Token 实现多设备数据同步。</p>
+          
           <div class="form-control w-full mb-3">
-            <label class="label"><span class="label-text font-medium">Token (PAT)</span></label>
-            <input type="password" v-model="config.token" placeholder="github_pat_xxxx..." class="input input-bordered w-full" />
+            <label class="label"><span class="label-text font-medium text-gray-600">Token (PAT)</span></label>
+            <input type="password" v-model="config.token" placeholder="github_pat_xxxx..." class="input input-bordered w-full bg-gray-50" />
           </div>
-          <div class="flex gap-3 mb-4">
+          
+          <div class="flex gap-3 mb-6">
             <div class="form-control w-full">
-              <label class="label"><span class="label-text font-medium">Owner</span></label>
-              <input type="text" v-model="config.owner" placeholder="your-name" class="input input-bordered w-full" />
+              <label class="label"><span class="label-text font-medium text-gray-600">Owner (用户名)</span></label>
+              <input type="text" v-model="config.owner" placeholder="your-name" class="input input-bordered w-full bg-gray-50" />
             </div>
             <div class="form-control w-full">
-              <label class="label"><span class="label-text font-medium">Repo</span></label>
-              <input type="text" v-model="config.repo" placeholder="study-data" class="input input-bordered w-full" />
+              <label class="label"><span class="label-text font-medium text-gray-600">Repo (仓库名)</span></label>
+              <input type="text" v-model="config.repo" placeholder="study-data" class="input input-bordered w-full bg-gray-50" />
             </div>
+          </div>
+
+          <div class="divider w-full m-0 mb-4">数据同步操作</div>
+          
+          <p class="text-xs text-gray-400 mb-4 text-center">
+            提示：在旧手机点击“备份”，在新手机点击“恢复”
+          </p>
+
+          <div class="flex flex-col gap-3">
+            <button @click="doPush" class="btn bg-blue-600 hover:bg-blue-700 border-none text-white font-bold w-full" :disabled="isSyncing">
+              ⬆️ 备份到云端 (Push)
+            </button>
+            <button @click="doPull" class="btn bg-emerald-600 hover:bg-emerald-700 border-none text-white font-bold w-full" :disabled="isSyncing">
+              ⬇️ 从云端恢复 (Pull)
+            </button>
+          </div>
+          
+          <div v-if="syncMessage" class="mt-4 p-3 bg-gray-50 rounded text-sm text-center font-bold" :class="syncMessage.includes('❌') ? 'text-red-600' : 'text-blue-600'">
+            {{ syncMessage }}
           </div>
         </div>
       </div>
@@ -317,10 +337,10 @@
     <div v-if="fullscreenImage" class="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center transition-opacity">
       <!-- 顶部操作栏，绝对定位且不受缩放影响 -->
       <div class="absolute top-0 left-0 w-full h-16 bg-gradient-to-b from-black/60 to-transparent flex justify-end items-center px-4 z-[110]">
-        <button class="btn btn-circle btn-sm btn-ghost text-white text-2xl bg-black/40 hover:bg-black/80 border-none" @click="fullscreenImage = null">✕</button>
+        <button class="btn btn-circle btn-sm btn-ghost text-white text-2xl bg-black/40 hover:bg-black/80 border-none" @click="closeFullscreen">✕</button>
       </div>
       <!-- 图片容器，允许手势缩放 -->
-      <div class="w-full h-full overflow-auto flex items-center justify-center p-2" @click.self="fullscreenImage = null">
+      <div class="w-full h-full overflow-auto flex items-center justify-center p-2" @click.self="closeFullscreen">
         <img :src="fullscreenImage" class="max-w-none max-h-full object-contain" style="min-width: 100%;" />
       </div>
     </div>
@@ -329,8 +349,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue';
-import { getTodayDateString, getTasksByDate, saveTasksByDate, getKnowledgeList, saveKnowledgeList } from './utils/db.js';
+import { ref, onMounted, computed, watch } from 'vue';
+import { getTodayDateString, getTasksByDate, saveTasksByDate, getKnowledgeList, saveKnowledgeList, exportAllData, importAllData } from './utils/db.js';
 import imageCompression from 'browser-image-compression';
 
 // --- 全局状态 ---
@@ -344,6 +364,16 @@ const getTabTitle = (tab) => {
 
 const viewImage = (base64Str) => {
   fullscreenImage.value = base64Str;
+  // 动态修改 meta 标签，允许手机双指缩放
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta) meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes, viewport-fit=cover';
+};
+
+const closeFullscreen = () => {
+  fullscreenImage.value = null;
+  // 关闭大图时，重新锁死缩放，恢复原生 App 般的手感
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta) meta.content = 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover';
 };
 
 // =====================================
@@ -567,9 +597,98 @@ onMounted(async () => {
 });
 
 // =====================================
-// 4. 设置 (GitHub 测试) - 折叠隐藏
+// 4. 设置与数据同步 (GitHub API)
 // =====================================
-const config = ref({ token: '', owner: '', repo: '' });
+const savedConfig = JSON.parse(localStorage.getItem('github_config') || '{}');
+const config = ref({ 
+  token: savedConfig.token || '', 
+  owner: savedConfig.owner || '', 
+  repo: savedConfig.repo || '' 
+});
+
+// 监听配置变化，自动保存到 localStorage
+watch(config, (newVal) => {
+  localStorage.setItem('github_config', JSON.stringify(newVal));
+}, { deep: true });
+
+const isSyncing = ref(false);
+const syncMessage = ref('');
+
+const getStorage = () => {
+  if (!config.value.token || !config.value.owner || !config.value.repo) {
+    alert("请先把 Token、Owner 和 Repo 填写完整哦！"); 
+    return null;
+  }
+  return new GitHubStorage(config.value.token, config.value.owner, config.value.repo);
+};
+
+// 备份(Push)：将本地所有数据打包成 JSON 上传到 GitHub
+const doPush = async () => {
+  const s = getStorage(); 
+  if (!s) return;
+  
+  isSyncing.value = true;
+  syncMessage.value = '正在打包本地数据...';
+  
+  try {
+    const exportData = await exportAllData();
+    if (!exportData) throw new Error("读取本地数据失败");
+    
+    const jsonStr = JSON.stringify(exportData);
+    syncMessage.value = '正在上传到 GitHub...';
+    
+    // 尝试获取旧文件的 SHA 值（如果是更新必须带上）
+    let sha = null;
+    try {
+      const exist = await s.getFile('study_backup.json');
+      if (exist) sha = exist.sha;
+    } catch(e) {
+      // 404 文件不存在属于正常情况（第一次备份）
+    }
+
+    await s.saveFile('study_backup.json', jsonStr, 'Auto backup from mobile', sha);
+    syncMessage.value = '✅ 备份成功！时间：' + new Date().toLocaleTimeString();
+  } catch (err) {
+    syncMessage.value = `❌ 备份失败: ${err.message}`;
+  } finally {
+    isSyncing.value = false;
+  }
+};
+
+// 恢复(Pull)：从 GitHub 下载 JSON 并覆盖本地数据
+const doPull = async () => {
+  const s = getStorage(); 
+  if (!s) return;
+  
+  if (!confirm('⚠️ 从云端恢复将覆盖本机目前的所有数据，确定继续吗？')) return;
+
+  isSyncing.value = true;
+  syncMessage.value = '正在从云端下载数据...';
+  
+  try {
+    const result = await s.getFile('study_backup.json');
+    if (result) {
+      syncMessage.value = '正在覆盖本机数据...';
+      const importDataObj = JSON.parse(result.content);
+      const success = await importAllData(importDataObj);
+      
+      if (success) {
+        // 刷新当前的界面数据
+        await loadTasks();
+        await loadKnowledge();
+        syncMessage.value = '✅ 恢复成功！本地数据已更新。';
+      } else {
+        throw new Error("写入本地数据库失败");
+      }
+    } else {
+      syncMessage.value = '⚠️ 云端没有找到备份文件 (study_backup.json)';
+    }
+  } catch (err) {
+    syncMessage.value = `❌ 恢复失败: ${err.message}`;
+  } finally {
+    isSyncing.value = false;
+  }
+};
 </script>
 
 <style>

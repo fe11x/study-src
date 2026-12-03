@@ -61,3 +61,35 @@ export async function saveKnowledgeList(list) {
     console.error('保存知识库失败', err);
   }
 }
+
+// ==========================================
+// 数据同步模块 (Sync)
+// ==========================================
+
+// 导出所有数据为 JSON 对象
+export async function exportAllData() {
+  try {
+    const keys = await localforage.keys();
+    const data = {};
+    for (const key of keys) {
+      data[key] = await localforage.getItem(key);
+    }
+    return data;
+  } catch (err) {
+    console.error('导出数据失败', err);
+    return null;
+  }
+}
+
+// 将 JSON 对象全量导入并覆盖本地数据
+export async function importAllData(dataObj) {
+  try {
+    for (const key in dataObj) {
+      await localforage.setItem(key, dataObj[key]);
+    }
+    return true;
+  } catch (err) {
+    console.error('导入数据失败', err);
+    return false;
+  }
+}
