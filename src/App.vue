@@ -96,11 +96,85 @@
       </div>
 
       <!-- ================= 3. 复习 Tab ================= -->
-      <div v-if="currentTab === 'review'">
-        <div class="text-center text-gray-400 mt-10">
-          <div class="text-4xl mb-2">🧠</div>
-          <p>复习闪卡将显示在这里</p>
+      <div v-if="currentTab === 'review'" class="space-y-4 min-h-full flex flex-col items-center pt-2">
+        
+        <!-- 顶部：手动发起复习控制台 -->
+        <div class="w-full max-w-sm card bg-white shadow-sm border border-gray-100 p-4 mb-2">
+          <h3 class="font-bold text-gray-700 text-sm mb-3">🎯 发起专项复习</h3>
+          
+          <!-- 标签筛选区 -->
+          <div class="flex flex-wrap gap-2 mb-3">
+            <button 
+              v-for="tag in predefinedTags" :key="tag"
+              class="badge cursor-pointer transition-colors"
+              :class="selectedReviewTags.includes(tag) ? 'badge-primary' : 'badge-outline text-gray-400'"
+              @click="toggleReviewTag(tag)"
+            >
+              {{ tag }}
+            </button>
+          </div>
+          
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-gray-500">
+              匹配到 <strong class="text-primary">{{ filteredKnowledgeCount }}</strong> 张卡片
+            </span>
+            <button 
+              class="btn btn-sm btn-primary" 
+              :disabled="filteredKnowledgeCount === 0"
+              @click="startCustomReview"
+            >
+              一键加入复习
+            </button>
+          </div>
         </div>
+
+        <div class="divider w-full max-w-sm m-0">开始复习</div>
+
+        <!-- 没有需要复习的卡片时 -->
+        <div v-if="!currentReviewItem" class="text-center text-gray-400 mt-6">
+          <div class="text-5xl mb-4">🎉</div>
+          <h2 class="text-xl font-bold text-gray-600 mb-2">太棒了！</h2>
+          <p class="text-sm">当前复习队列已清空</p>
+          <p class="text-xs mt-2 opacity-70">在上方选择标签可以发起新的复习</p>
+        </div>
+
+        <!-- 闪卡展示区域 -->
+        <div v-else class="w-full max-w-sm card bg-white shadow-xl border border-gray-100 overflow-hidden">
+          
+          <!-- 卡片上方：进度条/计数 -->
+          <div class="bg-gray-50 px-4 py-2 text-xs text-gray-400 flex justify-between border-b border-gray-100">
+            <span>待复习: {{ reviewQueue.length }}张</span>
+            <span>历史打卡: {{ currentReviewItem.reviewCount || 0 }}次</span>
+          </div>
+
+          <!-- 图片卡片 -->
+          <figure v-if="currentReviewItem.type === 'image'" class="bg-gray-100 p-2 min-h-[200px] flex items-center justify-center">
+            <img :src="currentReviewItem.content" class="rounded-lg object-contain w-full max-h-80" />
+          </figure>
+          
+          <!-- 文字卡片 -->
+          <div v-if="currentReviewItem.type === 'text'" class="px-6 py-12 text-gray-800 text-xl font-medium whitespace-pre-wrap text-center min-h-[200px] flex items-center justify-center">
+            {{ currentReviewItem.content }}
+          </div>
+          
+          <div class="card-body p-5 text-center">
+            <!-- 标签展示 -->
+            <div class="flex justify-center flex-wrap gap-1 mb-6">
+              <div v-for="tag in currentReviewItem.tags" :key="tag" class="badge badge-primary badge-outline">{{ tag }}</div>
+            </div>
+            
+            <!-- 操作按钮 -->
+            <div class="flex gap-4 w-full">
+              <button class="btn btn-error btn-outline flex-1" @click="submitReview(currentReviewItem, 'failed')">
+                🙄 忘记了
+              </button>
+              <button class="btn btn-success text-white flex-1" @click="submitReview(currentReviewItem, 'success')">
+                😎 掌握了
+              </button>
+            </div>
+          </div>
+        </div>
+        
       </div>
 
       <!-- ================= 4. 设置 Tab ================= -->
@@ -396,6 +470,74 @@ const deleteKnowledge = async (id) => {
 const closeArchiveModal = () => {
   showArchiveModal.value = false;
   newKnowledge.value = { id: null, type: 'image', content: '', tags: [] };
+};
+
+// =====================================
+// 3. 智能复习逻辑 (Review)
+// =====================================
+
+// --- 手动发起专项复习 ---
+const selectedReviewTags = ref([]);
+
+// 切换选中的标签
+const toggleReviewTag = (tag) => {
+  const idx = selectedReviewTags.value.indexOf(tag);
+  if (idx > -1) selectedReviewTags.value.splice(idx, 1);
+  else selectedReviewTags.value.push(tag);
+};
+
+// 计算有多少张卡片符合当前选中的标签 (包含关系，只要命中一个标签就全算)
+const filteredKnowledgeCount = computed(() => {
+  if (selectedReviewTags.value.length === 0) return 0;
+  return knowledgeList.value.filter(k => 
+    k.tags.some(tag => selectedReviewTags.value.includes(tag))
+  ).length;
+});
+
+// 一键强制加入复习队列 (即使它以前被标记为 'mastered' 或今天已经复习过了)
+const startCustomReview = async () => {
+  if (selectedReviewTags.value.length === 0) return;
+  
+  knowledgeList.value.forEach(k => {
+    // 如果该卡片命中选中的标签
+    if (k.tags.some(tag => selectedReviewTags.value.includes(tag))) {
+      k.status = 'learning'; // 强制改回学习状态
+      k.lastReviewDate = null; // 清空最后复习日期，这样今天就能重新看
+    }
+  });
+
+  await saveKnowledgeList(knowledgeList.value);
+  // 清空筛选器
+  selectedReviewTags.value = [];
+};
+
+// --- 自动抽卡逻辑 ---
+// 计算当前队列中需要复习的卡片 (防沉迷：今天看过的不再出)
+const reviewQueue = computed(() => {
+  return knowledgeList.value.filter(k => 
+    k.status === 'learning' && k.lastReviewDate !== todayStr
+  );
+});
+
+// 当前正在复习的卡片
+const currentReviewItem = computed(() => {
+  return reviewQueue.value.length > 0 ? reviewQueue.value[0] : null;
+});
+
+// 提交复习结果
+const submitReview = async (item, result) => {
+  item.reviewCount = (item.reviewCount || 0) + 1;
+  item.lastReviewDate = todayStr;
+  
+  if (!item.logs) item.logs = [];
+  item.logs.push({ date: todayStr, action: 'review', result: result });
+
+  // '掌握了'直接移出复习队列
+  if (result === 'success') {
+    item.status = 'mastered';
+  }
+
+  await saveKnowledgeList(knowledgeList.value);
 };
 
 // =====================================
