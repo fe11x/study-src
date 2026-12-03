@@ -62,14 +62,14 @@
           <p class="text-sm">点击右下角拍一张错题或单词吧！</p>
         </div>
 
-        <!-- 知识卡片瀑布流展示 -->
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div v-for="item in knowledgeList" :key="item.id" class="card bg-base-100 shadow-sm border border-gray-100 overflow-hidden">
-            <!-- 图片类型展示 -->
-            <figure v-if="item.type === 'image'" class="px-2 pt-2 bg-gray-100">
-              <img :src="item.content" class="rounded-lg object-contain max-h-48 w-full" />
-            </figure>
-            <!-- 文本类型展示 -->
+          <!-- 知识卡片瀑布流展示 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div v-for="item in knowledgeList" :key="item.id" class="card bg-base-100 shadow-sm border border-gray-100 overflow-hidden">
+              <!-- 图片类型展示 -->
+              <figure v-if="item.type === 'image'" class="px-2 pt-2 bg-gray-100">
+                <img :src="item.content" class="rounded-lg object-contain max-h-48 w-full cursor-pointer" @click="viewImage(item.content)" />
+              </figure>
+              <!-- 文本类型展示 -->
             <div v-if="item.type === 'text'" class="px-4 pt-4 text-gray-700 font-medium whitespace-pre-wrap">
               {{ item.content }}
             </div>
@@ -149,7 +149,7 @@
 
           <!-- 图片卡片 -->
           <figure v-if="currentReviewItem.type === 'image'" class="bg-gray-100 p-2 min-h-[200px] flex items-center justify-center">
-            <img :src="currentReviewItem.content" class="rounded-lg object-contain w-full max-h-80" />
+            <img :src="currentReviewItem.content" class="rounded-lg object-contain w-full max-h-80 cursor-pointer" @click="viewImage(currentReviewItem.content)" />
           </figure>
           
           <!-- 文字卡片 -->
@@ -268,7 +268,7 @@
         <!-- 图片上传区 -->
         <div v-if="newKnowledge.type === 'image'" class="mb-4">
           <div v-if="newKnowledge.content" class="relative">
-            <img :src="newKnowledge.content" class="w-full max-h-48 object-contain bg-gray-100 rounded-lg border" />
+            <img :src="newKnowledge.content" class="w-full max-h-48 object-contain bg-gray-100 rounded-lg border cursor-pointer" @click="viewImage(newKnowledge.content)" />
             <button @click="newKnowledge.content = ''" class="btn btn-xs btn-circle btn-error absolute top-2 right-2 text-white">✕</button>
           </div>
           <div v-else class="flex items-center justify-center w-full">
@@ -313,6 +313,18 @@
       <div class="modal-backdrop bg-black/30 fixed inset-0 z-[-1]" @click="closeArchiveModal"></div>
     </dialog>
 
+    <!-- 全屏图片查看器 -->
+    <div v-if="fullscreenImage" class="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center transition-opacity">
+      <!-- 顶部操作栏，绝对定位且不受缩放影响 -->
+      <div class="absolute top-0 left-0 w-full h-16 bg-gradient-to-b from-black/60 to-transparent flex justify-end items-center px-4 z-[110]">
+        <button class="btn btn-circle btn-sm btn-ghost text-white text-2xl bg-black/40 hover:bg-black/80" @click="fullscreenImage = null">✕</button>
+      </div>
+      <!-- 图片容器，允许手势缩放 -->
+      <div class="w-full h-full overflow-auto flex items-center justify-center p-2" @click.self="fullscreenImage = null">
+        <img :src="fullscreenImage" class="max-w-none max-h-full object-contain" style="min-width: 100%;" />
+      </div>
+    </div>
+
   </div>
 </template>
 
@@ -323,9 +335,15 @@ import imageCompression from 'browser-image-compression';
 
 // --- 全局状态 ---
 const currentTab = ref('today');
+const fullscreenImage = ref(null);
+
 const getTabTitle = (tab) => {
   const map = { today: '任务管理', archive: '知识归档', review: '智能复习', settings: '应用设置' };
   return map[tab];
+};
+
+const viewImage = (base64Str) => {
+  fullscreenImage.value = base64Str;
 };
 
 // =====================================
