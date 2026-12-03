@@ -1,0 +1,417 @@
+<template>
+  <div class="h-screen w-full flex flex-col bg-gray-50 font-sans">
+    
+    <!-- 顶部导航条 -->
+    <header class="bg-white shadow-sm px-4 py-3 flex items-center justify-center relative z-10">
+      <h1 class="text-lg font-bold text-gray-800">{{ getTabTitle(currentTab) }}</h1>
+    </header>
+
+    <!-- 主体内容区域 -->
+    <main class="flex-1 overflow-y-auto pb-20 p-4">
+      
+      <!-- ================= 1. 任务 Tab ================= -->
+      <div v-if="currentTab === 'today'" class="space-y-4 relative min-h-full">
+        <!-- 日期切换器 -->
+        <div class="flex justify-between items-center bg-white shadow-sm p-3 rounded-xl mb-4">
+          <button class="btn btn-sm btn-ghost" @click="changeDate(-1)">◀ 前一天</button>
+          <div class="font-bold text-gray-700 text-sm">
+            {{ isToday ? '今天' : '' }} ({{ currentDate }})
+          </div>
+          <button class="btn btn-sm btn-ghost" @click="changeDate(1)" :disabled="isToday">后一天 ▶</button>
+        </div>
+
+        <div class="card bg-white shadow-sm p-4">
+          <h2 class="font-bold text-gray-700 mb-4 flex justify-between items-center">
+            <span>任务列表</span>
+            <span class="text-xs font-normal text-gray-400">共 {{ tasks.length }} 项</span>
+          </h2>
+          
+          <div v-if="tasks.length === 0" class="text-center text-gray-400 py-10 text-sm">这天没有任务记录哦。</div>
+
+          <div v-for="task in tasks" :key="task.id" class="flex flex-col p-3 bg-gray-50 rounded-lg border mb-3 transition-all" :class="{'opacity-60': task.completed}">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-3 flex-1 overflow-hidden">
+                <input type="checkbox" class="checkbox checkbox-primary flex-shrink-0" v-model="task.completed" @change="saveTasks"/>
+                <span class="text-gray-700 font-medium transition-all flex-1 cursor-pointer truncate" :class="{'line-through text-gray-400': task.completed}" @click="openEditModal(task)">
+                  {{ task.title }} <span class="text-xs opacity-50 ml-1">✏️</span>
+                </span>
+              </div>
+              <button v-if="!task.completed" class="btn btn-sm flex-shrink-0 ml-2 text-white" :class="task.startTime ? 'btn-error' : 'btn-primary'" @click="toggleTimer(task)">
+                {{ task.startTime ? '⏹ 结束' : '▶ 开始' }}
+              </button>
+            </div>
+            <div v-if="task.duration > 0 || task.startTime" class="text-xs text-gray-500 mt-2 ml-9">
+              ⏱ 已用时: {{ formatDuration(task.duration) }}
+              <span v-if="task.startTime" class="text-error animate-pulse ml-2">(计时中...)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 任务添加 FAB -->
+        <button v-if="isToday" @click="showAddModal = true" class="btn btn-circle btn-primary fixed bottom-24 right-6 shadow-lg shadow-primary/50 text-2xl pb-1 z-30">
+          +
+        </button>
+      </div>
+
+      <!-- ================= 2. 归档 Tab ================= -->
+      <div v-if="currentTab === 'archive'" class="space-y-4 min-h-full">
+        
+        <div v-if="knowledgeList.length === 0" class="text-center text-gray-400 mt-20">
+          <div class="text-4xl mb-4">🗂️</div>
+          <p class="mb-2">知识库还是空的</p>
+          <p class="text-sm">点击右下角拍一张错题或单词吧！</p>
+        </div>
+
+        <!-- 知识卡片瀑布流展示 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div v-for="item in knowledgeList" :key="item.id" class="card bg-base-100 shadow-sm border border-gray-100 overflow-hidden">
+            <!-- 图片类型展示 -->
+            <figure v-if="item.type === 'image'" class="px-2 pt-2 bg-gray-100">
+              <img :src="item.content" class="rounded-lg object-contain max-h-48 w-full" />
+            </figure>
+            <!-- 文本类型展示 -->
+            <div v-if="item.type === 'text'" class="px-4 pt-4 text-gray-700 font-medium whitespace-pre-wrap">
+              {{ item.content }}
+            </div>
+            
+            <div class="card-body p-3">
+              <div class="flex flex-wrap gap-1 mb-2">
+                <div v-for="tag in item.tags" :key="tag" class="badge badge-primary badge-outline badge-sm">{{ tag }}</div>
+              </div>
+              <div class="text-[10px] text-gray-400 flex justify-between items-center">
+                <span>{{ new Date(item.createdAt).toLocaleDateString() }}</span>
+                <div>
+                  <span class="text-primary cursor-pointer mr-3" @click="openEditKnowledge(item)">编辑</span>
+                  <span class="text-error cursor-pointer" @click="deleteKnowledge(item.id)">删除</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 归档添加 FAB -->
+        <button @click="showArchiveModal = true" class="btn btn-circle btn-secondary fixed bottom-24 right-6 shadow-lg shadow-secondary/50 text-2xl pb-1 z-30">
+          +
+        </button>
+      </div>
+
+      <!-- ================= 3. 复习 Tab ================= -->
+      <div v-if="currentTab === 'review'">
+        <div class="text-center text-gray-400 mt-10">
+          <div class="text-4xl mb-2">🧠</div>
+          <p>复习闪卡将显示在这里</p>
+        </div>
+      </div>
+
+      <!-- ================= 4. 设置 Tab ================= -->
+      <div v-if="currentTab === 'settings'" class="space-y-6">
+        <div class="card bg-white shadow-sm p-5 border border-gray-100">
+          <h2 class="text-lg font-bold mb-4 flex items-center"><span class="mr-2">⚙️</span> GitHub 云端同步</h2>
+          <!-- 测试面板代码折叠保持不变 -->
+          <p class="text-sm text-gray-500 mb-4">填写你的 GitHub 细粒度 Token 实现数据免费云同步。</p>
+          <div class="form-control w-full mb-3">
+            <label class="label"><span class="label-text font-medium">Token (PAT)</span></label>
+            <input type="password" v-model="config.token" placeholder="github_pat_xxxx..." class="input input-bordered w-full" />
+          </div>
+          <div class="flex gap-3 mb-4">
+            <div class="form-control w-full">
+              <label class="label"><span class="label-text font-medium">Owner</span></label>
+              <input type="text" v-model="config.owner" placeholder="your-name" class="input input-bordered w-full" />
+            </div>
+            <div class="form-control w-full">
+              <label class="label"><span class="label-text font-medium">Repo</span></label>
+              <input type="text" v-model="config.repo" placeholder="study-data" class="input input-bordered w-full" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 底部导航 -->
+    <nav class="fixed bottom-0 w-full bg-white border-t border-gray-200 pb-safe z-40">
+      <div class="flex justify-around items-center h-16">
+        <button @click="currentTab = 'today'" class="flex flex-col items-center justify-center w-full h-full" :class="currentTab === 'today' ? 'text-primary' : 'text-gray-400'">
+          <span class="text-2xl mb-1">📅</span>
+          <span class="text-[10px] font-medium">任务</span>
+        </button>
+        <button @click="currentTab = 'archive'" class="flex flex-col items-center justify-center w-full h-full" :class="currentTab === 'archive' ? 'text-primary' : 'text-gray-400'">
+          <span class="text-2xl mb-1">🗂️</span>
+          <span class="text-[10px] font-medium">归档</span>
+        </button>
+        <button @click="currentTab = 'review'" class="flex flex-col items-center justify-center w-full h-full" :class="currentTab === 'review' ? 'text-primary' : 'text-gray-400'">
+          <span class="text-2xl mb-1">🧠</span>
+          <span class="text-[10px] font-medium">复习</span>
+        </button>
+        <button @click="currentTab = 'settings'" class="flex flex-col items-center justify-center w-full h-full" :class="currentTab === 'settings' ? 'text-primary' : 'text-gray-400'">
+          <span class="text-2xl mb-1">⚙️</span>
+          <span class="text-[10px] font-medium">设置</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- ================= 弹窗区域 ================= -->
+
+    <!-- 任务添加弹窗 -->
+    <dialog class="modal" :class="{'modal-open': showAddModal}">
+      <div class="modal-box bg-white">
+        <h3 class="font-bold text-lg mb-4">添加新任务</h3>
+        <input type="text" v-model="newTaskTitle" placeholder="例如: 英语阅读20分钟" class="input input-bordered w-full" @keyup.enter="addTask" />
+        <div class="modal-action">
+          <button class="btn btn-ghost" @click="showAddModal = false">取消</button>
+          <button class="btn btn-primary text-white" @click="addTask">添加</button>
+        </div>
+      </div>
+      <div class="modal-backdrop bg-black/30 fixed inset-0 z-[-1]" @click="showAddModal = false"></div>
+    </dialog>
+
+    <!-- 任务编辑弹窗 -->
+    <dialog class="modal" :class="{'modal-open': showEditModal}">
+      <div class="modal-box bg-white">
+        <h3 class="font-bold text-lg mb-4">编辑任务</h3>
+        <input type="text" v-model="editingTaskTitle" class="input input-bordered w-full mb-6" @keyup.enter="saveEdit" />
+        <div class="flex justify-between items-center">
+          <button class="btn btn-error btn-outline btn-sm" @click="deleteTask">删除</button>
+          <div class="space-x-2">
+            <button class="btn btn-ghost btn-sm" @click="showEditModal = false">取消</button>
+            <button class="btn btn-primary text-white btn-sm" @click="saveEdit">保存</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-backdrop bg-black/30 fixed inset-0 z-[-1]" @click="showEditModal = false"></div>
+    </dialog>
+
+    <!-- 知识归档添加/编辑弹窗 -->
+    <dialog class="modal" :class="{'modal-open': showArchiveModal}">
+      <div class="modal-box bg-white">
+        <h3 class="font-bold text-lg mb-4">{{ newKnowledge.id ? '编辑知识卡片' : '存入知识库' }}</h3>
+        
+        <!-- 类型切换 -->
+        <div class="tabs tabs-boxed mb-4 w-full flex">
+          <a class="tab flex-1" :class="{'tab-active bg-secondary text-white': newKnowledge.type === 'image'}" @click="newKnowledge.type = 'image'">📷 拍照片</a>
+          <a class="tab flex-1" :class="{'tab-active bg-secondary text-white': newKnowledge.type === 'text'}" @click="newKnowledge.type = 'text'">📝 写文字</a>
+        </div>
+
+        <!-- 图片上传区 -->
+        <div v-if="newKnowledge.type === 'image'" class="mb-4">
+          <div v-if="newKnowledge.content" class="relative">
+            <img :src="newKnowledge.content" class="w-full max-h-48 object-contain bg-gray-100 rounded-lg border" />
+            <button @click="newKnowledge.content = ''" class="btn btn-xs btn-circle btn-error absolute top-2 right-2 text-white">✕</button>
+          </div>
+          <div v-else class="flex items-center justify-center w-full">
+            <label class="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-gray-50 border-gray-300 hover:bg-gray-100">
+              <div class="flex flex-col items-center justify-center pt-5 pb-6">
+                <span class="text-3xl mb-2">📸</span>
+                <p class="text-sm text-gray-500">点击拍照或选图</p>
+              </div>
+              <input type="file" accept="image/*" class="hidden" @change="handleImageUpload" />
+            </label>
+          </div>
+          <div v-if="isCompressing" class="text-xs text-secondary mt-2 text-center animate-pulse">正在极限压缩图片...请稍候</div>
+        </div>
+
+        <!-- 文字输入区 -->
+        <div v-if="newKnowledge.type === 'text'" class="mb-4">
+          <textarea v-model="newKnowledge.content" class="textarea textarea-bordered w-full" rows="3" placeholder="例如: Apple - 苹果 (名词)"></textarea>
+        </div>
+
+        <!-- 快捷标签区 -->
+        <div class="mb-4">
+          <label class="text-sm text-gray-500 font-bold mb-2 block">快捷标签</label>
+          <div class="flex flex-wrap gap-2">
+            <button 
+              v-for="tag in predefinedTags" :key="tag"
+              class="badge badge-lg cursor-pointer transition-colors"
+              :class="newKnowledge.tags.includes(tag) ? 'badge-secondary text-white' : 'badge-outline text-gray-500'"
+              @click="toggleTag(tag)"
+            >
+              {{ tag }}
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-action mt-6">
+          <button class="btn btn-ghost" @click="closeArchiveModal" :disabled="isCompressing">取消</button>
+          <button class="btn btn-secondary text-white" @click="saveKnowledge" :disabled="!newKnowledge.content || newKnowledge.tags.length === 0 || isCompressing">
+            {{ newKnowledge.id ? '保存修改' : '保存归档' }}
+          </button>
+        </div>
+      </div>
+      <div class="modal-backdrop bg-black/30 fixed inset-0 z-[-1]" @click="closeArchiveModal"></div>
+    </dialog>
+
+  </div>
+</template>
+
+<script setup>
+import { ref, onMounted, computed } from 'vue';
+import { getTodayDateString, getTasksByDate, saveTasksByDate, getKnowledgeList, saveKnowledgeList } from './utils/db.js';
+import imageCompression from 'browser-image-compression';
+
+// --- 全局状态 ---
+const currentTab = ref('today');
+const getTabTitle = (tab) => {
+  const map = { today: '任务管理', archive: '知识归档', review: '智能复习', settings: '应用设置' };
+  return map[tab];
+};
+
+// =====================================
+// 1. 任务管理逻辑
+// =====================================
+const todayStr = getTodayDateString();
+const currentDate = ref(todayStr);
+const isToday = computed(() => currentDate.value === todayStr);
+
+const tasks = ref([]);
+const showAddModal = ref(false);
+const newTaskTitle = ref('');
+const showEditModal = ref(false);
+const editingTask = ref(null);
+const editingTaskTitle = ref('');
+
+const loadTasks = async () => { tasks.value = await getTasksByDate(currentDate.value); };
+const saveTasks = async () => { await saveTasksByDate(currentDate.value, tasks.value); };
+const changeDate = async (offset) => {
+  const dObj = new Date(currentDate.value); dObj.setDate(dObj.getDate() + offset);
+  const y = dObj.getFullYear(), m = String(dObj.getMonth()+1).padStart(2,'0'), d = String(dObj.getDate()).padStart(2,'0');
+  currentDate.value = `${y}-${m}-${d}`; await loadTasks();
+};
+
+const addTask = async () => {
+  if (!newTaskTitle.value.trim()) return;
+  tasks.value.push({ id: Date.now().toString(), title: newTaskTitle.value.trim(), completed: false, startTime: null, duration: 0 });
+  newTaskTitle.value = ''; showAddModal.value = false; await saveTasks(); 
+};
+const openEditModal = (task) => { editingTask.value = task; editingTaskTitle.value = task.title; showEditModal.value = true; };
+const saveEdit = async () => { if (editingTask.value && editingTaskTitle.value.trim()) { editingTask.value.title = editingTaskTitle.value.trim(); await saveTasks(); } showEditModal.value = false; };
+const deleteTask = async () => { if (editingTask.value) { tasks.value = tasks.value.filter(t => t.id !== editingTask.value.id); await saveTasks(); } showEditModal.value = false; };
+const toggleTimer = async (task) => {
+  if (!task.startTime) task.startTime = Date.now();
+  else { task.duration += Math.floor((Date.now() - task.startTime) / 1000); task.startTime = null; }
+  await saveTasks(); 
+};
+const formatDuration = (secs) => {
+  if (secs < 60) return `${secs} 秒`;
+  return `${Math.floor(secs/60)} 分 ${secs%60>0 ? (secs%60)+' 秒':''}`;
+};
+
+// =====================================
+// 2. 知识归档逻辑 (图片极限压缩与编辑)
+// =====================================
+const knowledgeList = ref([]);
+const showArchiveModal = ref(false);
+const isCompressing = ref(false);
+
+const predefinedTags = ['语文', '数学', '英语', '错题', '生字', '单词', '重点'];
+
+const newKnowledge = ref({
+  id: null,
+  type: 'image',
+  content: '',   
+  tags: []
+});
+
+const loadKnowledge = async () => {
+  knowledgeList.value = await getKnowledgeList();
+  knowledgeList.value.sort((a, b) => b.createdAt - a.createdAt);
+};
+
+const handleImageUpload = async (event) => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  isCompressing.value = true;
+  try {
+    const options = { maxSizeMB: 0.15, maxWidthOrHeight: 1024, useWebWorker: true, initialQuality: 0.7 };
+    const compressedFile = await imageCompression(file, options);
+    
+    const reader = new FileReader();
+    reader.readAsDataURL(compressedFile);
+    reader.onloadend = () => {
+      newKnowledge.value.content = reader.result;
+      isCompressing.value = false;
+    };
+  } catch (error) {
+    console.error("图片压缩失败:", error);
+    alert("图片处理失败，请重试");
+    isCompressing.value = false;
+  }
+};
+
+const toggleTag = (tag) => {
+  const idx = newKnowledge.value.tags.indexOf(tag);
+  if (idx > -1) newKnowledge.value.tags.splice(idx, 1);
+  else newKnowledge.value.tags.push(tag);
+};
+
+const openEditKnowledge = (item) => {
+  // 深拷贝，避免在弹窗里修改时直接影响外面的列表
+  newKnowledge.value = {
+    id: item.id,
+    type: item.type,
+    content: item.content,
+    tags: [...item.tags]
+  };
+  showArchiveModal.value = true;
+};
+
+const saveKnowledge = async () => {
+  if (!newKnowledge.value.content || newKnowledge.value.tags.length === 0) return;
+
+  if (newKnowledge.value.id) {
+    // 编辑模式：找到对应的元素并替换
+    const index = knowledgeList.value.findIndex(k => k.id === newKnowledge.value.id);
+    if (index !== -1) {
+      knowledgeList.value[index] = {
+        ...knowledgeList.value[index],
+        type: newKnowledge.value.type,
+        content: newKnowledge.value.content,
+        tags: [...newKnowledge.value.tags]
+      };
+    }
+  } else {
+    // 新增模式
+    knowledgeList.value.unshift({
+      id: 'k_' + Date.now().toString(),
+      type: newKnowledge.value.type,
+      content: newKnowledge.value.content,
+      tags: [...newKnowledge.value.tags],
+      createdAt: Date.now(),
+      status: 'learning',
+      reviewCount: 0,
+      logs: []
+    });
+  }
+
+  await saveKnowledgeList(knowledgeList.value);
+  closeArchiveModal();
+};
+
+const deleteKnowledge = async (id) => {
+  if (confirm('确定要删除这条知识卡片吗？')) {
+    knowledgeList.value = knowledgeList.value.filter(k => k.id !== id);
+    await saveKnowledgeList(knowledgeList.value);
+  }
+};
+
+const closeArchiveModal = () => {
+  showArchiveModal.value = false;
+  newKnowledge.value = { id: null, type: 'image', content: '', tags: [] };
+};
+
+// =====================================
+// 初始化
+// =====================================
+onMounted(async () => {
+  await loadTasks();
+  await loadKnowledge();
+});
+
+// =====================================
+// 4. 设置 (GitHub 测试) - 折叠隐藏
+// =====================================
+const config = ref({ token: '', owner: '', repo: '' });
+</script>
+
+<style>
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+</style>
