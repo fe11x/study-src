@@ -13,11 +13,11 @@
       <div v-if="currentTab === 'today'" class="space-y-4 relative min-h-full">
         <!-- 日期切换器 -->
         <div class="flex justify-between items-center bg-white shadow-sm p-3 rounded-xl mb-4">
-          <button class="btn btn-sm btn-ghost" @click="changeDate(-1)">◀ 前一天</button>
+          <button class="btn btn-sm btn-ghost text-primary font-bold px-2" @click="changeDate(-1)">◀ 前一天</button>
           <div class="font-bold text-gray-700 text-sm">
             {{ isToday ? '今天' : '' }} ({{ currentDate }})
           </div>
-          <button class="btn btn-sm btn-ghost" @click="changeDate(1)" :disabled="isToday">后一天 ▶</button>
+          <button class="btn btn-sm btn-ghost text-primary font-bold px-2 disabled:text-gray-300 disabled:bg-transparent" @click="changeDate(1)" :disabled="isToday">后一天 ▶</button>
         </div>
 
         <div class="card bg-white shadow-sm p-4">
@@ -48,7 +48,7 @@
         </div>
 
         <!-- 任务添加 FAB -->
-        <button v-if="isToday" @click="showAddModal = true" class="btn btn-circle btn-primary fixed bottom-24 right-6 shadow-lg shadow-primary/50 text-2xl pb-1 z-30">
+        <button v-if="isToday" @click="showAddModal = true" class="btn btn-circle btn-primary fixed bottom-24 right-6 shadow-lg shadow-primary/50 text-3xl text-white font-light pb-1 z-30">
           +
         </button>
       </div>
@@ -90,7 +90,7 @@
         </div>
 
         <!-- 归档添加 FAB -->
-        <button @click="showArchiveModal = true" class="btn btn-circle btn-secondary fixed bottom-24 right-6 shadow-lg shadow-secondary/50 text-2xl pb-1 z-30">
+        <button @click="showArchiveModal = true" class="btn btn-circle btn-primary fixed bottom-24 right-6 shadow-lg shadow-primary/50 text-3xl text-white font-light pb-1 z-30">
           +
         </button>
       </div>
@@ -116,10 +116,10 @@
           
           <div class="flex items-center justify-between">
             <span class="text-xs text-gray-500">
-              匹配到 <strong class="text-primary">{{ filteredKnowledgeCount }}</strong> 张卡片
+              匹配到 <strong class="text-blue-600 font-black">{{ filteredKnowledgeCount }}</strong> 张卡片
             </span>
             <button 
-              class="btn btn-sm btn-primary" 
+              class="btn btn-sm bg-blue-600 hover:bg-blue-700 border-none text-white font-bold" 
               :disabled="filteredKnowledgeCount === 0"
               @click="startCustomReview"
             >
@@ -165,10 +165,10 @@
             
             <!-- 操作按钮 -->
             <div class="flex gap-4 w-full">
-              <button class="btn btn-error btn-outline flex-1" @click="submitReview(currentReviewItem, 'failed')">
+              <button class="btn flex-1 bg-red-500 hover:bg-red-600 border-none text-white font-bold" @click="submitReview(currentReviewItem, 'failed')">
                 🙄 忘记了
               </button>
-              <button class="btn btn-success text-white flex-1" @click="submitReview(currentReviewItem, 'success')">
+              <button class="btn flex-1 bg-green-500 hover:bg-green-600 border-none text-white font-bold" @click="submitReview(currentReviewItem, 'success')">
                 😎 掌握了
               </button>
             </div>
@@ -231,8 +231,8 @@
         <h3 class="font-bold text-lg mb-4">添加新任务</h3>
         <input type="text" v-model="newTaskTitle" placeholder="例如: 英语阅读20分钟" class="input input-bordered w-full" @keyup.enter="addTask" />
         <div class="modal-action">
-          <button class="btn btn-ghost" @click="showAddModal = false">取消</button>
-          <button class="btn btn-primary text-white" @click="addTask">添加</button>
+          <button class="btn btn-ghost text-gray-600 font-bold" @click="showAddModal = false">取消</button>
+          <button class="btn btn-primary text-white font-bold" @click="addTask">添加</button>
         </div>
       </div>
       <div class="modal-backdrop bg-black/30 fixed inset-0 z-[-1]" @click="showAddModal = false"></div>
@@ -244,10 +244,10 @@
         <h3 class="font-bold text-lg mb-4">编辑任务</h3>
         <input type="text" v-model="editingTaskTitle" class="input input-bordered w-full mb-6" @keyup.enter="saveEdit" />
         <div class="flex justify-between items-center">
-          <button class="btn btn-error btn-outline btn-sm" @click="deleteTask">删除</button>
+          <button class="btn btn-error text-white font-bold btn-sm" @click="deleteTask">删除</button>
           <div class="space-x-2">
-            <button class="btn btn-ghost btn-sm" @click="showEditModal = false">取消</button>
-            <button class="btn btn-primary text-white btn-sm" @click="saveEdit">保存</button>
+            <button class="btn btn-ghost btn-sm text-gray-600" @click="showEditModal = false">取消</button>
+            <button class="btn btn-primary text-white font-bold btn-sm" @click="saveEdit">保存</button>
           </div>
         </div>
       </div>
@@ -304,8 +304,8 @@
         </div>
 
         <div class="modal-action mt-6">
-          <button class="btn btn-ghost" @click="closeArchiveModal" :disabled="isCompressing">取消</button>
-          <button class="btn btn-secondary text-white" @click="saveKnowledge" :disabled="!newKnowledge.content || newKnowledge.tags.length === 0 || isCompressing">
+          <button class="btn btn-ghost text-gray-600 font-bold" @click="closeArchiveModal" :disabled="isCompressing">取消</button>
+          <button class="btn btn-primary text-white font-bold" @click="saveKnowledge" :disabled="!newKnowledge.content || newKnowledge.tags.length === 0 || isCompressing">
             {{ newKnowledge.id ? '保存修改' : '保存归档' }}
           </button>
         </div>
@@ -317,7 +317,7 @@
     <div v-if="fullscreenImage" class="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center transition-opacity">
       <!-- 顶部操作栏，绝对定位且不受缩放影响 -->
       <div class="absolute top-0 left-0 w-full h-16 bg-gradient-to-b from-black/60 to-transparent flex justify-end items-center px-4 z-[110]">
-        <button class="btn btn-circle btn-sm btn-ghost text-white text-2xl bg-black/40 hover:bg-black/80" @click="fullscreenImage = null">✕</button>
+        <button class="btn btn-circle btn-sm btn-ghost text-white text-2xl bg-black/40 hover:bg-black/80 border-none" @click="fullscreenImage = null">✕</button>
       </div>
       <!-- 图片容器，允许手势缩放 -->
       <div class="w-full h-full overflow-auto flex items-center justify-center p-2" @click.self="fullscreenImage = null">
