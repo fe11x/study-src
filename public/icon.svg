@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <!-- 定义一个非常现代、有活力的红橙色渐变 -->
+    <linearGradient id="bgGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF512F" />
+      <stop offset="100%" stop-color="#DD2476" />
+    </linearGradient>
+    
+    <!-- 给文字加一点点阴影，增加立体感 -->
+    <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.25"/>
+    </filter>
+  </defs>
+
+  <!-- 带圆角的渐变背景 (适配苹果图标的完美平滑矩形/圆角) -->
+  <rect width="512" height="512" rx="115" fill="url(#bgGradient)" />
+
+  <!-- 白色的“学”字，居中显示 -->
+  <text 
+    x="256" 
+    y="350" 
+    font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol'" 
+    font-size="300" 
+    font-weight="800" 
+    fill="#FFFFFF" 
+    text-anchor="middle" 
+    filter="url(#dropShadow)"
+  >
+    学
+  </text>
+</svg>
